@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ライントレースカー シミュレーター（8の字・C言語）</title>
+<style>
+:root{--bg:#f3f4f6;--fg:#1f2937;--card:#fff;--bd:#d1d5db;--ac:#2563eb;--code:#fafafa;--err:#b91c1c;--c-cm:#6b7280;--c-kw:#cf222e;--c-ty:#0550ae;--c-nu:#0a7c45;--c-pp:#953800;--c-bi:#8250df;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111418;--fg:#e5e7eb;--card:#1b2027;--bd:#323944;--ac:#60a5fa;--code:#0d1117;--err:#f87171;--c-cm:#8b949e;--c-kw:#ff7b72;--c-ty:#79c0ff;--c-nu:#7ee787;--c-pp:#ffa657;--c-bi:#d2a8ff;}}
+:root[data-theme="dark"]{--bg:#111418;--fg:#e5e7eb;--card:#1b2027;--bd:#323944;--ac:#60a5fa;--code:#0d1117;--err:#f87171;--c-cm:#8b949e;--c-kw:#ff7b72;--c-ty:#79c0ff;--c-nu:#7ee787;--c-pp:#ffa657;--c-bi:#d2a8ff;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;padding:16px}
+.wrap{max-width:1000px;margin:0 auto}
+h1{font-size:1.15rem;margin:0 0 4px}
+h2{font-size:1rem;margin:22px 0 6px}
+.sub{font-size:.85rem;opacity:.7;margin:0 0 12px}
+.board{background:#5b4630;padding:10px;border-radius:8px}
+canvas{display:block;width:100%;height:auto;aspect-ratio:2/1;background:#0a0a0a;border-radius:3px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+button{font:inherit;padding:9px 20px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg);cursor:pointer}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.st{margin-left:auto;font-size:.85rem;font-variant-numeric:tabular-nums;opacity:.85}
+textarea{width:100%;height:420px;resize:vertical;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--code);color:var(--fg);border:1px solid var(--bd);border-radius:8px;padding:10px;tab-size:2;white-space:pre}
+.msg{min-height:1.5em;font-size:.85rem;margin-top:8px;white-space:pre-wrap}
+.msg.e{color:var(--err)}
+.ref{font-size:.82rem;line-height:1.7;opacity:.9;margin:8px 0 0;padding-left:1.2em}
+code{font-family:ui-monospace,Menlo,Consolas,monospace}
+.laps{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.lc{flex:1 1 140px;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 12px}
+.lk{font-size:.75rem;opacity:.7}
+.lv{font:600 1.35rem ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
+.lv.b,.ll .b{color:var(--ac)}
+.ll{flex:1 1 100%;font:.8rem ui-monospace,Menlo,Consolas,monospace;display:flex;gap:14px;flex-wrap:wrap;opacity:.9}
+.edw{position:relative;background:var(--code);border:1px solid var(--bd);border-radius:8px}
+#hl,#ed{font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:10px;margin:0;border:0;tab-size:2;white-space:pre;letter-spacing:0;word-spacing:0}
+#hl{position:absolute;inset:0;overflow:hidden;pointer-events:none;border-radius:8px;color:var(--fg)}
+#hl code{display:block;font:inherit}
+#ed{position:relative;display:block;background:transparent;color:transparent;caret-color:var(--fg);border-radius:8px;overflow:auto}
+#ed::selection{background:rgba(96,165,250,.38)}
+.cm{color:var(--c-cm)}.kw{color:var(--c-kw)}.ty{color:var(--c-ty)}.nu{color:var(--c-nu)}.pp{color:var(--c-pp)}.bi{color:var(--c-bi)}
+.cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px 24px;margin-top:12px}
+.cfg label{display:flex;align-items:center;gap:10px;font-size:.85rem}
+.cfg input{flex:1;min-width:80px}
+.cfg b{min-width:8em;font-variant-numeric:tabular-nums;font-weight:600}
+.cs{display:flex;gap:6px;align-items:center;font-size:.9rem}
+select{font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--fg)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>ライントレースカー シミュレーター</h1>
+<p class="sub">8の字コース／ボード 約2m × 1m（黒ボード・白ライン）</p>
+<div class="board"><canvas id="c" width="1000" height="500"></canvas></div>
+<div class="bar">
+<button id="bs" class="p">スタート</button>
+<button id="bp" disabled>一時停止</button>
+<button id="br">リセット</button>
+<label class="cs">コース <select id="cs"></select></label>
+<span class="st" id="st"></span>
+</div>
+<div class="laps" id="laps"></div>
+<div class="cfg">
+<label>loop呼び出し間隔<input type="range" id="iv" min="0" max="100" step="1" value="0"><b id="ivv"></b></label>
+<label>モーター応答の遅れ<input type="range" id="lg" min="0" max="300" step="5" value="20"><b id="lgv"></b></label>
+</div>
+
+<h2>プログラム（C言語）</h2>
+<div class="edw"><pre id="hl" aria-hidden="true"><code></code></pre><textarea id="ed" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>
+<div class="bar">
+<button id="ba">適用（走行中も反映）</button>
+<button id="bd">初期コードに戻す</button>
+<button id="bx">サンプル（配列・構造体・ポインタ・delay）</button>
+</div>
+<div class="msg" id="msg"></div>
+<ul class="ref">
+<li><code>void loop()</code>：繰り返し呼ばれます（間隔は「loop呼び出し間隔」で変更。最短で約0.004秒ごと）。<code>void setup()</code> は開始時に1回だけ呼ばれます（省略可）</li>
+<li><code>int read_sensors()</code>：センサー4個を4bitで返します。<strong>右端が bit0</strong>、左端が bit3。白ライン上＝1、黒＝0（例：<code>0b0110</code>）</li>
+<li><code>motor_left(int v)</code> / <code>motor_right(int v)</code>：左右のモーター出力（−100〜100）。100で約1.2m/s、負の値で後退。設定値は次に変えるまで保持されます</li>
+<li><code>delay(int ms)</code>：指定ミリ秒（シミュレーター内の時間）だけ待ちます。待っている間もモーターは動き続けます。<code>loop()</code> は終わるたびにすぐ呼び直されます</li>
+<li><code>millis()</code>（開始からのms）、<code>abs(a)</code>、<code>min(a,b)</code>、<code>max(a,b)</code></li>
+<li>対応する文法：<code>int/char/void</code> など（すべて32bit整数扱い）、<strong>配列</strong>（多次元・初期化子 <code>{1,2,3}</code>）、<strong>構造体</strong>（<code>struct</code> / <code>typedef</code>、<code>.</code> と <code>-&gt;</code>）、<strong>ポインタ</strong>（<code>&amp;</code> / <code>*</code>、ポインタ演算、配列との相互変換）、<code>sizeof</code>、キャスト、<code>#define</code>（定数・関数形式 <code>#define F(a,b) …</code> の両方）、<code>if / else / switch / while / do-while / for / break / continue / return</code>、各種演算子、<code>0b…</code> / <code>0x…</code> / <code>'a'</code> リテラル。未対応：浮動小数点、文字列、<code>malloc</code>、関数ポインタ、共用体</li>
+<li><kbd>Ctrl/⌘ + Enter</kbd> でも適用できます</li>
+</ul>
+</div>
+<script>
+// ===================== ミニC インタプリタ =====================
+const O=()=>Object.create(null);
+const TY=new Set(['int','long','short','char','void','unsigned','signed','bool','uint8_t','int8_t','uint16_t','int16_t','uint32_t','int32_t']);
+const QU=new Set(['static','const','volatile','extern']);
+class Ref{constructor(c,k){this.c=c;this.k=k}}
+function lex(src){
+  const T=[],mac=Object.assign(O(),{NULL:{b:[{k:'n',v:0}]},true:{b:[{k:'n',v:1}]},false:{b:[{k:'n',v:0}]}});let line=1;
+  const re=/\s*(?:(\/\/[^\n]*)|(\/\*[\s\S]*?\*\/)|(#[^\n]*)|(0[xX][0-9a-fA-F]+|0[bB][01]+|\d+)|('(?:\\.|[^'\\\n])')|([A-Za-z_]\w*)|(->|<<=|>>=|\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\||[-+*\/%&|^]=|[-+*\/%&|^~!<>=?:;,(){}\[\].]))/y;
+  const em=t=>T.push(t);
+  // マクロ展開（オブジェクト形式・関数形式 #define F(a,b) …）
+  const expand=(ts,dp)=>{
+    const out=[];
+    for(let i=0;i<ts.length;i++){
+      const t=ts[i],mm=t.k==='i'&&dp<16?mac[t.v]:null;
+      if(!mm){out.push(t);continue}
+      if(!mm.p){expand(mm.b,dp+1).forEach(x=>out.push({...x,l:t.l}));continue}
+      if(!(ts[i+1]&&ts[i+1].v==='(')){out.push(t);continue}
+      let j=i+2,depth=1;const args=[[]];
+      for(;j<ts.length;j++){
+        const u=ts[j];
+        if(u.k==='o'&&u.v==='(')depth++;
+        else if(u.k==='o'&&u.v===')'){depth--;if(!depth)break}
+        if(depth===1&&u.k==='o'&&u.v===',')args.push([]);else args[args.length-1].push(u);
+      }
+      if(depth)throw new Error('行 '+t.l+': マクロ '+t.v+' の括弧が閉じていません');
+      const body=[];
+      for(const x of mm.b){const k=x.k==='i'?mm.p.indexOf(x.v):-1;if(k>=0)(args[k]||[]).forEach(y=>body.push(y));else body.push(x)}
+      expand(body,dp+1).forEach(x=>out.push({...x,l:t.l}));
+      i=j;
+    }
+    return out;
+  };
+  while(re.lastIndex<src.length){
+    const s0=re.lastIndex,m=re.exec(src);
+    if(!m){if(!/\S/.test(src.slice(s0)))break;throw new Error('行 '+line+': 使えない文字があります（'+src.slice(s0).trim()[0]+'）')}
+    const lead=/^\s*/.exec(m[0])[0],body=m[0].slice(lead.length);
+    line+=(lead.match(/\n/g)||[]).length;const l=line;line+=(body.match(/\n/g)||[]).length;
+    if(m[3]){const d=/^#\s*define\s+([A-Za-z_]\w*)(?:\(([^)]*)\))?(?:[ \t]+(.*))?$/.exec(m[3]);
+      if(d)mac[d[1]]={p:d[2]!==undefined?d[2].split(',').map(x=>x.trim()).filter(Boolean):null,b:d[3]?lex(d[3]).slice(0,-1):[]}}
+    else if(m[4])em({k:'n',v:Number(m[4])|0,l},0);
+    else if(m[5]){const s=m[5].slice(1,-1);em({k:'n',v:s[0]==='\\'?({n:10,t:9,r:13,0:0})[s[1]]??s.charCodeAt(1):s.charCodeAt(0),l},0)}
+    else if(m[6])em({k:'i',v:m[6],l},0);
+    else if(m[7])em({k:'o',v:m[7],l},0);
+  }
+  return[...expand(T,0),{k:'e',v:'EOF',l:line}];
+}
+const PR={'||':1,'&&':2,'|':3,'^':4,'&':5,'==':6,'!=':6,'<':7,'>':7,'<=':7,'>=':7,'<<':8,'>>':8,'+':9,'-':9,'*':10,'/':10,'%':10};
+function parse(T){
+  let p=0,anon=0;const globals=[],funcs=O(),structs=O(),TD=O();
+  const err=m=>{throw new Error('行 '+T[p].l+': '+m)};
+  const is=v=>T[p].v===v;
+  const need=v=>{if(T[p].v!==v)err("'"+v+"' が必要です");return T[p++]};
+  const isType=()=>{const t=T[p];return t.k==='i'&&(TY.has(t.v)||QU.has(t.v)||t.v==='struct'||t.v in TD)};
+  const ident=()=>{if(T[p].k!=='i')err('名前が必要です');return T[p++].v};
+  function sspec(){
+    let name=null;
+    if(T[p].k==='i')name=T[p++].v;
+    if(is('{')){
+      name=name||'$'+(anon++);p++;const f=[];
+      while(!is('}')){const ty=ptype();do{const x=decl1();f.push({name:x.name,s:ty.s,ptr:x.ptr,dims:x.dims})}while(is(',')&&++p);need(';')}
+      p++;structs[name]=f;
+    }
+    return name;
+  }
+  function ptype(){
+    let ok=0,s=null;
+    while(T[p].k==='i'){
+      const v=T[p].v;
+      if(QU.has(v)){p++;continue}
+      if(v==='struct'){p++;s=sspec();ok=1;continue}
+      if(v in TD){s=TD[v].s;p++;ok=1;continue}
+      if(TY.has(v)){p++;ok=1;continue}
+      break;
+    }
+    if(!ok)err('型名が必要です');
+    return{s};
+  }
+  function decl1(){
+    let ptr=0;while(is('*')){p++;ptr++}
+    const name=ident(),dims=[];
+    while(is('[')){p++;dims.push(is(']')?null:asg());need(']')}
+    return{name,ptr,dims};
+  }
+  function ilist(){need('{');const items=[];while(!is('}')){items.push(is('{')?ilist():asg());if(!is('}'))need(',')}p++;return{t:'il',items}}
+  function declRest(ty,x){
+    const d=[];
+    for(;;){let init=null;if(is('=')){p++;init=is('{')?ilist():asg()}d.push({...x,init});if(is(',')){p++;x=decl1();continue}break}
+    return{t:'decl',ty,d};
+  }
+  function asg(){
+    const a=tern(),t=T[p];
+    if(t.k==='o'&&/^([-+*\/%&|^]|<<|>>)?=$/.test(t.v)){p++;return{t:'asg',op:t.v,a,b:asg(),l:t.l}}
+    return a;
+  }
+  function tern(){const c=bin(1);if(is('?')){p++;const a=asg();need(':');return{t:'tern',c,a,b:tern()}}return c}
+  function bin(min){
+    let a=un();
+    for(;;){const o=T[p],pr=o.k==='o'?PR[o.v]:0;if(!pr||pr<min)return a;p++;a={t:'bin',op:o.v,a,b:bin(pr+1),l:o.l}}
+  }
+  function un(){
+    const t=T[p];
+    if(t.k==='o'){
+      if('!~-+'.includes(t.v)&&t.v.length===1){p++;return{t:'un',op:t.v,a:un(),l:t.l}}
+      if(t.v==='&'){p++;return{t:'addr',a:un(),l:t.l}}
+      if(t.v==='*'){p++;return{t:'deref',a:un(),l:t.l}}
+      if(t.v==='++'||t.v==='--'){p++;return{t:'inc',op:t.v,pre:1,a:un(),l:t.l}}
+    }
+    if(t.k==='i'&&t.v==='sizeof'){
+      p++;need('(');let n;
+      if(isType()){const ty=ptype();let ptr=0;while(is('*')){p++;ptr++}n={t:'szt',s:ty.s,ptr}}else n={t:'sz',a:asg()};
+      need(')');return n;
+    }
+    let a=prim();
+    for(;;){
+      const l=T[p].l;
+      if(is('[')){p++;const i=asg();need(']');a={t:'idx',a,i,l}}
+      else if(is('.')||is('->')){const arrow=T[p++].v==='->';a={t:'mem',a,f:ident(),arrow,l}}
+      else if(is('++')||is('--'))a={t:'inc',op:T[p++].v,pre:0,a,l};
+      else break;
+    }
+    return a;
+  }
+  function prim(){
+    const t=T[p++];
+    if(t.k==='n')return{t:'num',v:t.v,l:t.l};
+    if(t.k==='i'){
+      if(is('(')){p++;const args=[];if(!is(')')){do args.push(asg());while(is(',')&&++p)}need(')');return{t:'call',name:t.v,args,l:t.l}}
+      return{t:'var',name:t.v,l:t.l};
+    }
+    if(t.v==='('){
+      if(isType()){ptype();while(is('*'))p++;need(')');return{t:'cast',a:un()}}
+      const e=asg();need(')');return e;
+    }
+    p--;err('式が正しくありません');
+  }
+  function block(){need('{');const b=[];while(!is('}')){if(T[p].k==='e')err("'}' が足りません");b.push(stmt())}p++;return{t:'blk',b}}
+  function stmt(){
+    const t=T[p];
+    if(is('{'))return block();
+    if(is(';')){p++;return{t:'blk',b:[]}}
+    if(isType()){const ty=ptype();const n=declRest(ty,decl1());need(';');return n}
+    if(t.k==='i'){
+      switch(t.v){
+        case 'if':{p++;need('(');const c=asg();need(')');const a=stmt();let b=null;if(is('else')){p++;b=stmt()}return{t:'if',c,a,b}}
+        case 'while':{p++;need('(');const c=asg();need(')');return{t:'while',c,a:stmt()}}
+        case 'do':{p++;const a=stmt();need('while');need('(');const c=asg();need(')');need(';');return{t:'do',a,c}}
+        case 'for':{p++;need('(');let i=null,c=null,s=null;
+          if(!is(';')){if(isType()){const ty=ptype();i=declRest(ty,decl1())}else i={t:'expr',e:asg()}}need(';');
+          if(!is(';'))c=asg();need(';');if(!is(')'))s=asg();need(')');return{t:'for',i,c,s,a:stmt()}}
+        case 'return':{p++;let e=null;if(!is(';'))e=asg();need(';');return{t:'ret',e}}
+        case 'break':p++;need(';');return{t:'brk'};
+        case 'continue':p++;need(';');return{t:'cnt'};
+        case 'switch':{p++;need('(');const e=asg();need(')');need('{');const cs=[];
+          while(!is('}')){let v=null;
+            if(is('case')){p++;v=tern();need(':')}else if(is('default')){p++;need(':')}else err('case または default が必要です');
+            const b=[];while(!is('case')&&!is('default')&&!is('}')){if(T[p].k==='e')err("'}' が足りません");b.push(stmt())}cs.push({v,b})}
+          p++;return{t:'sw',e,cs}}
+      }
+    }
+    const e=asg();need(';');return{t:'expr',e};
+  }
+  while(T[p].k!=='e'){
+    if(is('typedef')){p++;const ty=ptype(),x=decl1();need(';');TD[x.name]={s:ty.s};continue}
+    if(!isType())err('関数・変数・構造体の宣言が必要です');
+    const ty=ptype();
+    if(is(';')){p++;continue}
+    const x=decl1();
+    if(is('(')){
+      p++;const params=[];
+      if(!is(')')){do{if(is('void')&&T[p+1].v===')'){p++;break}ptype();params.push(decl1().name)}while(is(',')&&++p)}
+      need(')');funcs[x.name]={params,body:block()};
+    }else{globals.push(declRest(ty,x));need(';')}
+  }
+  return{globals,funcs,structs};
+}
+function build(src,host){
+  const{globals,funcs,structs}=parse(lex(src));
+  if(!funcs.loop)throw new Error('void loop() を定義してください');
+  const G={v:O(),p:null},LIM=200000;let steps=0,retv=0,depth=0;
+  const E=(l,m)=>new Error('行 '+l+': '+m);
+  const fnd=(s,n,l)=>{for(;s;s=s.p)if(n in s.v)return s;throw E(l,'変数 '+n+' が宣言されていません')};
+  const B=Object.assign(O(),{read_sensors:()=>host.sensors(),motor_left:v=>host.ml(v),motor_right:v=>host.mr(v),millis:()=>host.ms(),abs:Math.abs,min:Math.min,max:Math.max});
+  const isS=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&!(v instanceof Ref);
+  const cl=v=>{if(v===null||typeof v!=='object'||v instanceof Ref)return v;if(Array.isArray(v))return v.map(cl);const o=O();for(const k in v)o[k]=cl(v[k]);return o};
+  const sv=v=>isS(v)?cl(v):v;                       // 構造体は値渡し（コピー）
+  const q=v=>Array.isArray(v)?new Ref(v,0):v;       // 配列 → 先頭へのポインタ
+  const ptr=(v,l)=>{v=q(v);if(!(v instanceof Ref))throw E(l,'ポインタが不正です（NULLなど）');return v};
+  const chk=(r,l)=>{if(Array.isArray(r.c)&&!(r.k>=0&&r.k<r.c.length))throw E(l,'配列の範囲外です（添字 '+r.k+'）')};
+  const at=(r,l)=>{chk(r,l);return r.c[r.k]};
+  const put=(r,v,l)=>{chk(r,l);r.c[r.k]=v};
+  const szv=v=>typeof v==='number'?4:Array.isArray(v)?v.length*(v.length?szv(v[0]):4):v instanceof Ref?8:Object.values(v).reduce((a,x)=>a+szv(x),0);
+  const same=(a,b)=>a instanceof Ref&&b instanceof Ref?a.c===b.c&&a.k===b.k:a===b;
+  function bin(o,a,b,l){
+    if(typeof a==='object'||typeof b==='object'){
+      a=q(a);b=q(b);
+      if(o==='==')return+same(a,b);
+      if(o==='!=')return+!same(a,b);
+      const ra=a instanceof Ref,rb=b instanceof Ref;
+      const mv=(r,d)=>{if(typeof r.k!=='number')throw E(l,'ここではポインタ演算はできません');return new Ref(r.c,r.k+d)};
+      if(o==='+'&&ra&&!rb)return mv(a,b|0);
+      if(o==='+'&&rb&&!ra)return mv(b,a|0);
+      if(o==='-'&&ra&&!rb)return mv(a,-(b|0));
+      if(ra&&rb&&a.c===b.c&&typeof a.k==='number'){if(o==='-')return a.k-b.k;if('< > <= >='.split(' ').includes(o))return bin(o,a.k,b.k,l)}
+      throw E(l,'ポインタには使えない演算です');
+    }
+    switch(o){
+      case '+':return(a+b)|0;case '-':return(a-b)|0;case '*':return Math.imul(a,b);
+      case '/':if(!b)throw E(l,'0で割っています');return(a/b)|0;
+      case '%':if(!b)throw E(l,'0で割っています');return(a%b)|0;
+      case '&':return a&b;case '|':return a|b;case '^':return a^b;case '<<':return a<<b;case '>>':return a>>b;
+      case '<':return+(a<b);case '>':return+(a>b);case '<=':return+(a<=b);case '>=':return+(a>=b);
+      case '==':return+(a===b);case '!=':return+(a!==b);
+    }
+  }
+  function* mk(s,pt,dims,init,sc){
+    if(dims.length){
+      const il=init&&init.t==='il'?init.items:null,n=dims[0]?(yield* ev(dims[0],sc))|0:il?il.length:0,a=[];
+      for(let i=0;i<n;i++)a.push(yield* mk(s,pt,dims.slice(1),il?il[i]:undefined,sc));
+      return a;
+    }
+    if(s&&!pt){
+      if(init&&init.t!=='il')return sv(yield* ev(init,sc));
+      const f=structs[s],il=init&&init.t==='il'?init.items:null,o=O();
+      if(!f)throw new Error('構造体 '+s+' は定義されていません');
+      for(let j=0;j<f.length;j++)o[f[j].name]=yield* mk(f[j].s,f[j].ptr,f[j].dims,il?il[j]:undefined,sc);
+      return o;
+    }
+    return init&&init.t!=='il'?sv(yield* ev(init,sc)):0;
+  }
+  function* lval(n,sc){
+    switch(n.t){
+      case 'var':return new Ref(fnd(sc,n.name,n.l).v,n.name);
+      case 'idx':{const b=ptr(yield* ev(n.a,sc),n.l),i=(yield* ev(n.i,sc))|0;
+        if(typeof b.k!=='number'){if(i)throw E(n.l,'ここでは添字は使えません');return b}
+        return new Ref(b.c,b.k+i)}
+      case 'deref':return ptr(yield* ev(n.a,sc),n.l);
+      case 'mem':{let o=yield* ev(n.a,sc);if(n.arrow)o=at(ptr(o,n.l),n.l);
+        if(!isS(o)||!(n.f in o))throw E(n.l,'構造体のメンバ '+n.f+' が見つかりません');
+        return new Ref(o,n.f)}
+      default:throw E(n.l||'?','代入・アドレス取得ができない式です');
+    }
+  }
+  function* call(n,sc){
+    const a=[];for(const x of n.args)a.push(sv(yield* ev(x,sc)));
+    const f=funcs[n.name];
+    if(f){
+      if(a.length!==f.params.length)throw E(n.l,n.name+' の引数の数が違います');
+      if(++depth>100)throw new Error('再帰が深すぎます');
+      const s={v:O(),p:G};f.params.forEach((x,i)=>s.v[x]=a[i]);
+      retv=0;const r=yield* ex(f.body,s);depth--;const v=r===3?retv:0;retv=0;return v;
+    }
+    if(n.name==='delay'){if(a.length!==1)throw E(n.l,'delay の引数の数が違います');yield Math.max(1,a[0]|0);return 0}
+    const b=B[n.name];
+    if(!b)throw E(n.l,'関数 '+n.name+' は定義されていません');
+    if(a.length!==b.length)throw E(n.l,n.name+' の引数の数が違います');
+    return b(...a)|0;
+  }
+  function* ev(n,sc){
+    if(++steps>LIM)throw new Error('処理が長すぎます（無限ループの可能性）。待ちたいときは delay() を使ってください');
+    switch(n.t){
+      case 'num':return n.v;
+      case 'var':return fnd(sc,n.name,n.l).v[n.name];
+      case 'call':return yield* call(n,sc);
+      case 'idx':case 'deref':case 'mem':return at(yield* lval(n,sc),n.l);
+      case 'addr':return yield* lval(n.a,sc);
+      case 'un':{const a=yield* ev(n.a,sc);if(n.op==='!')return+!a;if(typeof a==='object')throw E(n.l,'ポインタには使えない演算です');return n.op==='-'?(-a)|0:n.op==='~'?~a:a}
+      case 'cast':{const v=yield* ev(n.a,sc);return typeof v==='number'?v|0:v}
+      case 'sz':return szv(yield* ev(n.a,sc));
+      case 'szt':return n.ptr?8:n.s?szv(yield* mk(n.s,0,[],null,sc)):4;
+      case 'bin':
+        if(n.op==='&&')return(yield* ev(n.a,sc))&&(yield* ev(n.b,sc))?1:0;
+        if(n.op==='||')return(yield* ev(n.a,sc))||(yield* ev(n.b,sc))?1:0;
+        {const a=yield* ev(n.a,sc),b=yield* ev(n.b,sc);return bin(n.op,a,b,n.l)}
+      case 'tern':return(yield* ev(n.c,sc))?yield* ev(n.a,sc):yield* ev(n.b,sc);
+      case 'asg':{const r=yield* lval(n.a,sc);let v=yield* ev(n.b,sc);
+        if(n.op!=='=')v=bin(n.op.slice(0,-1),at(r,n.l),v,n.l);
+        v=sv(v);put(r,v,n.l);return v}
+      case 'inc':{const r=yield* lval(n.a,sc),o=at(r,n.l),d=n.op==='++'?1:-1,v=typeof o==='object'?bin('+',o,d,n.l):(o+d)|0;put(r,v,n.l);return n.pre?v:o}
+    }
+  }
+  function* ex(n,sc){
+    if(++steps>LIM)throw new Error('処理が長すぎます（無限ループの可能性）。待ちたいときは delay() を使ってください');
+    switch(n.t){
+      case 'blk':{const s={v:O(),p:sc};for(const c of n.b){const r=yield* ex(c,s);if(r)return r}return 0}
+      case 'decl':for(const d of n.d)sc.v[d.name]=yield* mk(n.ty.s,d.ptr,d.dims,d.init,sc);return 0;
+      case 'expr':yield* ev(n.e,sc);return 0;
+      case 'if':return(yield* ev(n.c,sc))?yield* ex(n.a,sc):n.b?yield* ex(n.b,sc):0;
+      case 'while':while(yield* ev(n.c,sc)){const r=yield* ex(n.a,sc);if(r===1)break;if(r===3)return 3}return 0;
+      case 'do':do{const r=yield* ex(n.a,sc);if(r===1)break;if(r===3)return 3}while(yield* ev(n.c,sc));return 0;
+      case 'for':{const s={v:O(),p:sc};if(n.i)yield* ex(n.i,s);
+        while(!n.c||(yield* ev(n.c,s))){const r=yield* ex(n.a,s);if(r===1)break;if(r===3)return 3;if(n.s)yield* ev(n.s,s)}return 0}
+      case 'ret':retv=n.e?sv(yield* ev(n.e,sc)):0;return 3;
+      case 'brk':return 1;case 'cnt':return 2;
+      case 'sw':{const v=yield* ev(n.e,sc);let i=-1;
+        for(let k=0;k<n.cs.length;k++){const c=n.cs[k];if(c.v&&(yield* ev(c.v,sc))===v){i=k;break}}
+        if(i<0)i=n.cs.findIndex(c=>!c.v);if(i<0)return 0;
+        const s={v:O(),p:sc};
+        for(let k=i;k<n.cs.length;k++)for(const c of n.cs[k].b){const r=yield* ex(c,s);if(r===1)return 0;if(r)return r}
+        return 0}
+    }
+  }
+  function* task(){
+    if(funcs.setup)yield* call({name:'setup',args:[],l:0},G);
+    for(;;){yield* call({name:'loop',args:[],l:0},G);yield host.iv()}
+  }
+  let gen=null,wake=0;
+  return{
+    init(){steps=0;depth=0;for(const g of globals){const it=ex(g,G);while(!it.next().done);}gen=task();wake=0},
+    tick(t){if(t<wake)return;steps=0;const r=gen.next();wake=r.value>0?t+r.value/1000:0},
+  };
+}
+
+// ===================== シミュレーター =====================
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const W=1000,H=500,CX=500,CY=250,A=400,B=180,LW=24;   // ライン幅24px＝約4.8cm（直進時は中央2つのセンサーが反応）
+// ---- コース定義 ----
+const TAU=Math.PI*2;
+// fn: 媒介変数 → 座標(px)。500px = 1m。tg: ゴール(スタート)位置、ts: 開始位置
+const COURSES={
+  eight:{name:'8の字',closed:true,fn:t=>[CX+A*Math.sin(t),CY+B*Math.sin(2*t)],tg:Math.PI/2},
+  circle:{name:'円（半径0.42m）',closed:true,fn:t=>[CX+210*Math.sin(t),CY-210*Math.cos(t)],tg:0},
+  oval:{name:'楕円',closed:true,fn:t=>[CX+380*Math.sin(t),CY-210*Math.cos(t)],tg:0},
+  line:{name:'直線（1.68m）',closed:false,fn:u=>[80+840*u,CY],tg:0.95,ts:0.05},
+  scurve:{name:'S字カーブ',closed:false,fn:u=>[80+840*u,CY+90*Math.sin(TAU*u)],tg:0.95,ts:0.05},
+};
+// ---- end コース ----
+let course,pts,gate,px;
+const off=document.createElement('canvas');off.width=W;off.height=H;
+const oc=off.getContext('2d',{willReadFrequently:true});
+function strokePts(c){
+  c.lineWidth=LW;c.lineJoin='round';c.lineCap='butt';c.beginPath();
+  pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));
+  if(course.closed)c.closePath();c.stroke();
+}
+function setCourse(key){
+  course=COURSES[key];const N=720,span=course.closed?TAU:1;
+  pts=[];for(let i=0;i<=N;i++)pts.push(course.fn(i/N*span));
+  const e=1e-3,g=course.fn(course.tg),p0=course.fn(course.tg-e),p1=course.fn(course.tg+e),L=Math.hypot(p1[0]-p0[0],p1[1]-p0[1]);
+  gate={x:g[0],y:g[1],nx:(p1[0]-p0[0])/L,ny:(p1[1]-p0[1])/L};
+  oc.fillStyle='#000';oc.fillRect(0,0,W,H);oc.strokeStyle='#fff';strokePts(oc);
+  px=oc.getImageData(0,0,W,H).data;
+}
+const bright=(x,y)=>{x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=W||y>=H)return 0;return px[(y*W+x)*4]/255};
+const NS=4,SP=16,LF=45,VMAX=600,TRACK=40;
+const DEFAULT=`// ===== ライントレース（初期コード：PD制御）=====
+// read_sensors() は4bitの値を返します
+//   bit3 bit2 bit1 bit0
+//   [左端]         [右端]   ← 進行方向の右が最下位ビット
+//   1 = 白ライン上、0 = 黒
+//
+// 考え方：センサーの並びから「ラインの位置」を求め、
+//   ずれ(P)とずれの変化の速さ(D)から曲がる量を決める。
+//   大きくずれたら減速し、交差部では直進する。
+
+#define BASE  100   // 基本速度（-100〜100、100で約1.2m/s）
+#define SLOW   70   // 大きくずれた時の速度
+#define KP     12   // ずれに対する旋回の強さ（P）
+#define KD     20   // ずれの変化に対するブレーキ（D）
+#define LOST_STEER 40   // ラインを見失った時の旋回量
+
+#define CROSS 100   // 位置テーブルの特別な値：交差部（直進）
+#define LOST   99   // 位置テーブルの特別な値：ライン見失い
+
+// センサー値(0〜15) → ラインの位置（左:-30 … 中央:0 … 右:+30）
+int pos_table[16] = {
+  LOST,  30,  10,  20,   // 0000 0001 0010 0011
+   -10,CROSS,   0,CROSS, // 0100 0101 0110 0111
+   -30,CROSS,CROSS,CROSS,// 1000 1001 1010 1011
+   -20,CROSS,CROSS,CROSS // 1100 1101 1110 1111
+};
+
+// 走行状態をまとめる構造体
+typedef struct {
+  int pos;    // 前回のライン位置
+  int d;      // ずれの変化の速さ（なまらせた値）
+  int dir;    // 最後にラインが見えた向き（1:右 -1:左）
+  int t;      // 前回のloop時刻 [ms]
+} Car;
+
+Car car;
+
+// speed: 前進の速さ、diff: 左右の速度差（正で右旋回）
+// どちらかが100を超えたら、差を保ったままずらす
+void drive(int speed, int diff) {
+  int l = speed + diff / 2;
+  int r = speed - diff / 2;
+  if (l > 100) { r -= l - 100; l = 100; }
+  if (r > 100) { l -= r - 100; r = 100; }
+  motor_left(l);
+  motor_right(r);
+}
+
+void setup() {
+  car.dir = 1;
+}
+
+void loop() {
+  int p = pos_table[read_sensors()];
+
+  int now = millis();
+  int dt = now - car.t;          // 前回のloopからの経過時間 [ms]
+  if (dt < 1) dt = 1;
+  car.t = now;
+
+  if (p == CROSS) {              // 交差部：まっすぐ通り抜ける
+    drive(BASE, 0);
+  } else if (p == LOST) {        // 見失った：最後に見えた向きへ曲がる
+    drive(SLOW, LOST_STEER * car.dir);
+  } else {
+    int raw = (p - car.pos) * 1000 / dt;   // ずれの変化の速さ
+    car.d += (raw - car.d) / 4;            // なまらせてノイズを抑える
+    car.pos = p;
+    if (p > 0) car.dir = 1;
+    if (p < 0) car.dir = -1;
+
+    int diff = (KP * p + KD * car.d / 100) / 10;      // PD制御
+    drive(BASE - (BASE - SLOW) * abs(p) / 30, diff);  // ずれが大きいほど減速
+  }
+}
+`;
+const SAMPLE=`// ===== 配列・構造体・ポインタ・delay のサンプル =====
+#define BASE 100
+
+// 配列：センサー4bit(0〜15) → 旋回量 のテーブル
+int table[16] = { 0, 14, 4, 8, -4, 0, 0, 0, -14, 0, 0, 0, -8, 0, 0, 0 };
+
+// 構造体：状態をまとめる
+typedef struct {
+  int last_dir;   // 最後に曲がった向き（1:右 -1:左）
+  int lost;       // ラインを見失っている回数
+} State;
+
+State st;
+
+// ポインタ：構造体を受け取って書き換える
+void update(State *p, int s) {
+  if (s == 0) {
+    p->lost++;
+  } else {
+    p->lost = 0;
+    if (table[s] > 0) p->last_dir = 1;
+    if (table[s] < 0) p->last_dir = -1;
+  }
+}
+
+// d>0 で右旋回、d<0 で左旋回
+void steer(int d) {
+  int k = d * 3 / 2;
+  if (k > 0) {
+    motor_left(BASE);
+    motor_right(BASE - k);
+  } else {
+    motor_left(BASE + k);
+    motor_right(BASE);
+  }
+}
+
+void setup() {
+  st.last_dir = 1;
+}
+
+void loop() {
+  int s = read_sensors();
+  update(&st, s);
+
+  if (s == 0) {
+    steer(20 * st.last_dir);   // 見失ったら最後の向きへ
+  } else {
+    steer(table[s]);           // テーブルを引くだけ
+  }
+
+  delay(2);                    // 2ms待つ（制御周期）
+}
+`;
+const ed=document.getElementById('ed'),msg=document.getElementById('msg');
+ed.value=DEFAULT;
+// ---- シンタックスハイライト ----
+const hlEl=document.querySelector('#hl code');
+const KW=new Set(['if','else','switch','case','default','while','do','for','break','continue','return','struct','typedef','sizeof']);
+const TYP=new Set([...TY,...QU]);
+const BI=new Set(['read_sensors','motor_left','motor_right','delay','millis','abs','min','max','NULL','true','false']);
+let TDN=new Set();
+const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function hl(s){
+  const re=/(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|(#[^\n]*)|('(?:\\.|[^'\\\n])*'?)|(0[xX][0-9a-fA-F]+|0[bB][01]+|\d+)|([A-Za-z_]\w*)|([\s\S])/g;
+  const sp=(c,t)=>'<span class="'+c+'">'+esc(t)+'</span>';
+  return s.replace(re,(m,c,pp,ch,nu,id)=>{
+    if(c)return sp('cm',m);
+    if(pp)return sp('pp',m);
+    if(ch||nu)return sp('nu',m);
+    if(id)return KW.has(id)?sp('kw',id):(TYP.has(id)||TDN.has(id))?sp('ty',id):BI.has(id)?sp('bi',id):id;
+    return esc(m);
+  });
+}
+function sync(){hlEl.style.transform='translate('+(-ed.scrollLeft)+'px,'+(-ed.scrollTop)+'px)'}
+function refresh(){
+  const s=ed.value;TDN=new Set();
+  for(const m of s.matchAll(/typedef\s+struct[^{;]*\{[^}]*\}\s*(\w+)|typedef\s+\w+\s+(\w+)\s*;/g))TDN.add(m[1]||m[2]);
+  hlEl.innerHTML=hl(s)+'\n ';sync();
+}
+ed.addEventListener('scroll',sync);
+let prog=null,dirty=true,r,run=false,last=0,acc=0;
+const clamp=v=>Math.max(-100,Math.min(100,v))/100;
+let IV=0,LAG=20;   // loop呼び出し間隔(ms) / モーター応答の遅れ(ms)
+const host={sensors:()=>r.bits,ml:v=>{r.cl=clamp(v);return 0},mr:v=>{r.cr=clamp(v);return 0},ms:()=>Math.floor(r.t*1000),iv:()=>IV};
+function say(t,e){msg.textContent=t;msg.className='msg'+(e?' e':'')}
+function compile(){refresh();
+  try{const p=build(ed.value,host);p.init();prog=p;dirty=false;say('プログラムを適用しました');return true}
+  catch(e){say('エラー: '+e.message,true);return false}
+}
+function init(){
+  const t0=course.ts!==undefined?course.ts:course.tg+0.1,[x,y]=course.fn(t0),f=course.fn(t0+1e-3);
+  r={x,y,th:Math.atan2(f[1]-y,f[0]-x),v:0,vl:0,vr:0,cl:0,cr:0,t:0,bits:0,cross:false,lap:0,done:false,
+     prevS:(x-gate.x)*gate.nx+(y-gate.y)*gate.ny,lapStart:0,laps:[],s:new Array(NS).fill(0),trail:[]};
+  draw();info();
+}
+function sense(){
+  const fx=Math.cos(r.th),fy=Math.sin(r.th),rx=-fy,ry=fx;
+  r.pos=[];let bits=0,n=0;
+  for(let i=0;i<NS;i++){
+    const o=(i-(NS-1)/2)*SP,sx=r.x+fx*LF+rx*o,sy=r.y+fy*LF+ry*o;
+    r.s[i]=(bright(sx,sy)+bright(sx+3,sy)+bright(sx-3,sy)+bright(sx,sy+3)+bright(sx,sy-3))/5;
+    r.pos.push([sx,sy]);
+    if(r.s[i]>0.5){bits|=1<<(NS-1-i);n++}   // 左端=bit3、右端=bit0
+  }
+  r.bits=bits;r.cross=n>=3;
+}
+function step(dt){
+  sense();r.t+=dt;prog.tick(r.t);
+  const al=LAG>0?1-Math.exp(-dt*1000/LAG):1;   // 一次遅れ
+  r.vl+=(r.cl-r.vl)*al;r.vr+=(r.cr-r.vr)*al;
+  r.v=(r.vl+r.vr)/2*VMAX;
+  r.th+=(r.vl-r.vr)*VMAX/TRACK*dt;
+  r.x+=Math.cos(r.th)*r.v*dt;r.y+=Math.sin(r.th)*r.v*dt;
+  const s=(r.x-gate.x)*gate.nx+(r.y-gate.y)*gate.ny;   // ゴールラインをまたいだか
+  if(r.prevS<0&&s>=0&&Math.hypot(r.x-gate.x,r.y-gate.y)<90&&r.t-r.lapStart>0.3){
+    r.lap++;r.laps.push(r.t-r.lapStart);r.lapStart=r.t;
+    if(!course.closed)r.done=true;   // 直線・S字はゴールで終了
+  }
+  r.prevS=s;
+}
+function draw(){
+  ctx.fillStyle='#0a0a0a';ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle='#fff';strokePts(ctx);
+  // スタート/ゴールの目印（センサーには影響しません）
+  ctx.strokeStyle='rgba(245,158,11,.85)';ctx.lineWidth=3;ctx.beginPath();
+  ctx.moveTo(gate.x-gate.ny*26,gate.y+gate.nx*26);ctx.lineTo(gate.x+gate.ny*26,gate.y-gate.nx*26);ctx.stroke();
+  if(r.trail.length>1){ctx.strokeStyle='rgba(80,220,120,.55)';ctx.lineWidth=2;ctx.beginPath();
+    r.trail.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.stroke()}
+  sense();
+  ctx.save();ctx.translate(r.x,r.y);ctx.rotate(r.th);
+  ctx.fillStyle='#444';ctx.fillRect(-22,-26,24,7);ctx.fillRect(-22,19,24,7);
+  ctx.fillStyle='#2f7fe0';ctx.beginPath();ctx.roundRect(-26,-18,62,36,6);ctx.fill();
+  ctx.fillStyle='#bbb';ctx.fillRect(34,-2,LF-34,4);
+  ctx.fillStyle='#e8c040';ctx.fillRect(LF-3,-30,6,60);
+  ctx.restore();
+  for(let i=0;i<NS;i++){const[p,q]=r.pos[i];
+    ctx.fillStyle=r.s[i]>0.5?'#ff3b3b':'#555';ctx.beginPath();ctx.arc(p,q,3.5,0,7);ctx.fill()}
+}
+const fmt=s=>Math.floor(s/60)+':'+(s%60).toFixed(2).padStart(5,'0');
+function lapUI(){
+  const L=r.laps,best=L.length?Math.min(...L):null,none='-:--.--';
+  const cell=(k,v,c)=>'<div class="lc"><div class="lk">'+k+'</div><div class="lv'+(c?' '+c:'')+'">'+v+'</div></div>';
+  let h=cell('現在のラップ',fmt(r.t-r.lapStart))+cell('前回',L.length?fmt(L[L.length-1]):none)+cell('ベスト',best!==null?fmt(best):none,'b');
+  h+='<div class="ll">'+(L.length?L.slice(-8).map((t,i,a)=>'<span class="'+(t===best?'b':'')+'">#'+(L.length-a.length+i+1)+' '+fmt(t)+'</span>').join(''):(course.closed?'周回するとここにラップタイムが並びます':'ゴールするとここにタイムが表示されます'))+'</div>';
+  document.getElementById('laps').innerHTML=h;
+}
+function info(){
+  lapUI();
+  document.getElementById('st').textContent=
+    (r.done?'ゴール':run?(r.cross?'交差部通過中':'走行中'):'停止中')+' ／ センサー '+r.bits.toString(2).padStart(4,'0')+(course.closed?' ／ 周回数 '+r.lap:'')+' ／ 速度 '+(r.v/500).toFixed(2)+' m/s';
+}
+const bs=document.getElementById('bs'),bp=document.getElementById('bp');
+function stop(){run=false;bs.disabled=false;bp.disabled=true}
+function loop(ts){
+  if(!run)return;
+  if(!last)last=ts;
+  acc+=Math.min(0.05,(ts-last)/1000);last=ts;
+  const dt=1/240;
+  try{while(acc>=dt&&!r.done){step(dt);acc-=dt}}
+  catch(e){stop();say('実行時エラー: '+e.message+'\n修正して「適用」→「スタート」を押してください',true);draw();info();return}
+  if(r.done){stop();say('ゴール！ タイム '+fmt(r.laps[r.laps.length-1]));draw();info();return}
+  const tr=r.trail;if(!tr.length||Math.hypot(r.x-tr[tr.length-1][0],r.y-tr[tr.length-1][1])>4){tr.push([r.x,r.y]);if(tr.length>500)tr.shift()}
+  draw();info();
+  requestAnimationFrame(loop);
+}
+bs.onclick=()=>{if(run)return;if(r.done){init();dirty=true}if((dirty||!prog)&&!compile())return;run=true;last=0;acc=0;bs.disabled=true;bp.disabled=false;requestAnimationFrame(loop)};
+bp.onclick=()=>{stop();info()};
+document.getElementById('br').onclick=()=>{stop();init();compile()};
+document.getElementById('ba').onclick=()=>{compile()};
+document.getElementById('bd').onclick=()=>{ed.value=DEFAULT;compile()};
+document.getElementById('bx').onclick=()=>{ed.value=SAMPLE;compile()};
+ed.addEventListener('input',()=>{dirty=true;refresh()});
+const ins=t=>{if(!document.execCommand('insertText',false,t)){ed.setRangeText(t,ed.selectionStart,ed.selectionEnd,'end');ed.dispatchEvent(new Event('input'))}};
+ed.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229)return;   // 日本語入力の確定は邪魔しない
+  const v=ed.value,a=ed.selectionStart,b=ed.selectionEnd,ls=v.lastIndexOf('\n',a-1)+1;
+  if(e.key==='Enter'){
+    e.preventDefault();
+    if(e.ctrlKey||e.metaKey){compile();return}
+    const before=v.slice(ls,a),ind=/^[ \t]*/.exec(before)[0],t=before.trimEnd();
+    const brace=t.endsWith('{'),ni=ind+(brace||/^\s*(case\b.*|default\s*):$/.test(t)?'  ':'');
+    if(brace&&v[b]==='}'){ins('\n'+ni+'\n'+ind);const c=ed.selectionEnd-(1+ind.length);ed.setSelectionRange(c,c)}   // {|} → 間に空行
+    else ins('\n'+ni);
+  }else if(e.key==='Tab'){
+    e.preventDefault();
+    if(!e.shiftKey&&!v.slice(a,b).includes('\n')){ins('  ');return}
+    let le=v.indexOf('\n',b);if(le<0)le=v.length;if(b>a&&v[b-1]==='\n')le=b-1;
+    const seg=v.slice(ls,le),nw=e.shiftKey?seg.replace(/^ {1,2}/gm,''):seg.replace(/^(?=.)/gm,'  ');
+    ed.setSelectionRange(ls,le);ins(nw);ed.setSelectionRange(ls,ls+nw.length);   // 複数行のインデント／Shift+Tabで戻す
+  }else if(e.key==='}'&&a===b&&/^ +$/.test(v.slice(ls,a))){
+    e.preventDefault();ed.setSelectionRange(a-Math.min(2,a-ls),a);ins('}');   // } で自動的に1段戻す
+  }
+});
+const ivE=document.getElementById('iv'),lgE=document.getElementById('lg');
+function cfg(){IV=+ivE.value;LAG=+lgE.value;
+  document.getElementById('ivv').textContent=IV?IV+' ms':'最短（約4 ms）';
+  document.getElementById('lgv').textContent=LAG?LAG+' ms':'即時';}
+ivE.oninput=lgE.oninput=cfg;cfg();
+const csE=document.getElementById('cs');
+for(const k in COURSES){const o=document.createElement('option');o.value=k;o.textContent=COURSES[k].name;csE.appendChild(o)}
+csE.onchange=()=>{stop();setCourse(csE.value);init();compile()};
+setCourse('eight');
+init();compile();
+</script>
+</body>
+</html>
